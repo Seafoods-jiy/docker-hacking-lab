@@ -1,0 +1,13 @@
+# Generated scan output (reports/zap.yaml and zap-full.yaml stay tracked)
+reports/*.html
+reports/*.json
+reports/*.xml
+reports/*.csv
+
+# Attack artifacts; keep the shipped wordlist
+loot/*
+!loot/passwords.txt
+
+# OS/editor noise
+.DS_Store
+Thumbs.db

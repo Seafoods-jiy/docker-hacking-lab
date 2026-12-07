@@ -1,0 +1,41 @@
+# Active scan (slower and noisier; produces real vulnerability findings).
+# Run it with:  docker compose --profile scan-full run --rm zap-full
+env:
+  contexts:
+  - excludePaths: []
+    name: full
+    urls:
+    - http://juiceshop:3000
+  parameters:
+    failOnError: false
+    progressToStdout: true
+jobs:
+- parameters:
+    enableTags: false
+    maxAlertsPerRule: 10
+  type: passiveScan-config
+- parameters:
+    maxDuration: 3
+    url: http://juiceshop:3000
+  type: spider
+- parameters:
+    context: full
+    maxRuleDurationInMins: 1
+    maxScanDurationInMins: 10
+    threadPerHost: 2
+  type: activeScan
+- parameters:
+    maxDuration: 5
+  type: passiveScan-wait
+- parameters:
+    format: Long
+    summaryFile: /zap/wrk/zap-full-summary.json
+  rules: []
+  type: outputSummary
+- parameters:
+    reportDescription: 'Active scan of the undefended Juice Shop instance.'
+    reportDir: /zap/wrk/
+    reportFile: juiceshop-full-report.html
+    reportTitle: ZAP Full Scanning Report
+    template: traditional-html
+  type: report

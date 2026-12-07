@@ -1,0 +1,105 @@
+# Docker Hacking Lab
+# Targets: OWASP Juice Shop + DVWA | Attacker: Kali | Scanner: OWASP ZAP
+# Everything lives on one private Docker network. Targets are published on
+# 127.0.0.1 only, so nobody else on your Wi-Fi can reach these vulnerable apps.
+#
+# Images are pinned to the digest that was tested with this lab (2026-11-24).
+# To update one, pull the tag you want, then read its digest with:
+#   docker image inspect <image> --format '{{index .RepoDigests 0}}'
+# and replace the digest below. Pinning keeps the lab reproducible:
+# a re-pull cannot silently change the app or the WAF rules.
+
+name: hacklab
+
+services:
+  juiceshop:
+    image: bkimminich/juice-shop:latest@sha256:adaf6a6ca50f772dff7d2fe56972c659e81a61e0dbbe607c2b39fefd436e6153
+    container_name: juiceshop
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [lab]
+    mem_limit: 768m
+    restart: unless-stopped
+    healthcheck:
+      # The image is distroless: there is no shell or `node` in PATH, but the
+      # bundled runtime is at /nodejs/bin/node.
+      test: ["CMD", "/nodejs/bin/node", "-e", "require('http').get('http://localhost:3000/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  dvwa:
+    image: vulnerables/web-dvwa:latest@sha256:dae203fe11646a86937bf04db0079adef295f426da68a92b40e3b181f337daa7
+    container_name: dvwa
+    ports:
+      - "127.0.0.1:8081:80"
+    networks: [lab]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  # Defended version of Juice Shop: same app, behind Nginx + the OWASP
+  # Core Rule Set (a Web Application Firewall). Compare attacks against
+  # this (localhost:3080) vs. the undefended juiceshop (localhost:3000).
+  waf:
+    image: owasp/modsecurity-crs:nginx@sha256:697812147e7eada5c668e9728c6439d4663476c69f68635d24fb7878aac0f26a
+    container_name: waf
+    environment:
+      - BACKEND=http://juiceshop:3000
+      - PARANOIA=1
+    ports:
+      - "127.0.0.1:3080:8080"
+    networks: [lab]
+    mem_limit: 512m
+    depends_on:
+      juiceshop:
+        condition: service_healthy
+    volumes:
+      # Scope a single CRS exclusion to /socket.io/ so Juice Shop's own
+      # Socket.IO polling traffic is not mistaken for an attack. See the file.
+      - ./waf/REQUEST-000-custom-exclusions.conf:/opt/owasp-crs/rules/REQUEST-000-custom-exclusions.conf:ro
+    restart: unless-stopped
+
+  kali:
+    build: ./kali
+    container_name: kali
+    hostname: kali
+    tty: true
+    stdin_open: true
+    networks: [lab]
+    mem_limit: 1g
+    volumes:
+      - ./loot:/loot
+
+  # Only runs when you ask for it:  docker compose --profile scan run --rm zap
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+    container_name: zap
+    profiles: ["scan"]
+    networks: [lab]
+    mem_limit: 1536m
+    depends_on:
+      juiceshop:
+        condition: service_healthy
+    volumes:
+      - ./reports:/zap/wrk:rw
+    command: zap.sh -cmd -autorun /zap/wrk/zap.yaml
+
+  # Active scan: slower and noisier, but it produces real vulnerability findings.
+  #   docker compose --profile scan-full run --rm zap-full
+  zap-full:
+    image: ghcr.io/zaproxy/zaproxy:stable@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+    container_name: zap-full
+    profiles: ["scan-full"]
+    networks: [lab]
+    mem_limit: 2g
+    depends_on:
+      juiceshop:
+        condition: service_healthy
+    volumes:
+      - ./reports:/zap/wrk:rw
+    command: zap.sh -cmd -autorun /zap/wrk/zap-full.yaml
+
+networks:
+  lab:
+    driver: bridge

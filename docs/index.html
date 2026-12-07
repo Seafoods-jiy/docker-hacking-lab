@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hacking Our Own App — A Field Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1c2333;
+    --ink-soft: #454d63;
+    --paper: #f1eee4;
+    --panel: #ffffff;
+    --rule: #d8d3c2;
+    --amber: #b5780a;
+    --amber-soft: #f4e6c8;
+    --teal: #2d6a63;
+    --teal-soft: #e0ece9;
+    --code-bg: #171d2c;
+    --code-text: #e9ecf5;
+    color-scheme: light dark;
+    font-size: 17px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #eceef5;
+      --ink-soft: #b7bccf;
+      --paper: #141821;
+      --panel: #1c212e;
+      --rule: #343b4d;
+      --amber: #e3ab52;
+      --amber-soft: #3a2f16;
+      --teal: #6fc2b5;
+      --teal-soft: #17302c;
+      --code-bg: #0b0e16;
+      --code-text: #e9ecf5;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #eceef5;
+    --ink-soft: #b7bccf;
+    --paper: #141821;
+    --panel: #1c212e;
+    --rule: #343b4d;
+    --amber: #e3ab52;
+    --amber-soft: #3a2f16;
+    --teal: #6fc2b5;
+    --teal-soft: #17302c;
+    --code-bg: #0b0e16;
+    --code-text: #e9ecf5;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Source Sans 3", system-ui, sans-serif;
+    line-height: 1.6;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--ink);
+    z-index: 10;
+  }
+  h1, h2, h3 { font-family: "Fraunces", Georgia, serif; font-weight: 600; margin: 0; }
+  p { margin: 0 0 1em; max-width: 68ch; }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* ---------- hero ---------- */
+  .hero {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 72px 24px 56px;
+  }
+  .hero-inner { max-width: 780px; margin: 0 auto; }
+  .hero .kicker {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.82rem;
+    color: #d9b36b;
+    margin-bottom: 14px;
+  }
+  .hero h1 {
+    font-size: clamp(2.1rem, 5vw, 3.1rem);
+    line-height: 1.12;
+    color: #faf7ee;
+    max-width: 16ch;
+  }
+  .hero p {
+    color: #cfd3e2;
+    font-size: 1.08rem;
+    max-width: 60ch;
+    margin-top: 20px;
+  }
+  .hero .badge-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
+  .badge {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.78rem;
+    border: 1px solid #45506e;
+    color: #c6cbdd;
+    padding: 5px 11px;
+    border-radius: 999px;
+  }
+
+  /* ---------- section framing ---------- */
+  section { padding: 56px 0 8px; }
+  .section-head { margin-bottom: 26px; }
+  .section-head h2 { font-size: clamp(1.5rem, 3vw, 1.9rem); }
+  .section-head .lede { color: var(--ink-soft); font-size: 1.02rem; margin-top: 10px; }
+  hr.div {
+    border: none; border-top: 1px solid var(--rule);
+    margin: 10px 0 0;
+  }
+
+  /* ---------- tool cards ---------- */
+  .tool-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .tool {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 18px 20px;
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    gap: 4px 18px;
+    align-items: start;
+  }
+  .tool .name {
+    font-family: "IBM Plex Mono", monospace;
+    font-weight: 500;
+    font-size: 0.95rem;
+    color: var(--teal);
+    padding-top: 2px;
+  }
+  .tool .role {
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+    margin-top: 4px;
+  }
+  .tool p { margin: 0; font-size: 0.98rem; }
+  @media (max-width: 560px) {
+    .tool { grid-template-columns: 1fr; }
+    .tool .name { color: var(--teal); }
+  }
+
+  /* ---------- architecture ---------- */
+  .net {
+    background: var(--panel);
+    border: 1px dashed var(--rule);
+    border-radius: 12px;
+    padding: 16px 18px 18px;
+  }
+  .net-label {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 12px;
+  }
+  .nodes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    gap: 10px;
+  }
+  .node {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .n-name { font-family: "IBM Plex Mono", monospace; font-size: 0.86rem; font-weight: 500; }
+  .n-port { font-family: "IBM Plex Mono", monospace; font-size: 0.76rem; color: var(--teal); }
+  .n-role { font-size: 0.78rem; color: var(--ink-soft); }
+  .doors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .door {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--rule);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .door.open { border-left-color: var(--amber); }
+  .door.guarded { border-left-color: var(--teal); }
+  .d-port { display: block; font-family: "IBM Plex Mono", monospace; font-size: 0.8rem; }
+  .d-flow { display: block; font-size: 0.84rem; color: var(--ink-soft); }
+  .plain { margin: 14px 0 0; padding-left: 18px; font-size: 0.95rem; }
+  .plain li { margin-bottom: 6px; max-width: 68ch; }
+  @media (max-width: 560px) { .doors { grid-template-columns: 1fr; } }
+
+  /* ---------- steps ---------- */
+  .step {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .step-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .step-num {
+    font-family: "Fraunces", serif;
+    font-size: 1.3rem;
+    color: var(--amber);
+    min-width: 2ch;
+  }
+  .step-head h3 { font-size: 1.12rem; }
+  .step-body { padding: 4px 20px 20px; }
+  .tag {
+    display: inline-block;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    padding: 2px 9px;
+    border-radius: 999px;
+    margin: 2px 6px 10px 0;
+  }
+  .tag.attack { background: var(--amber-soft); color: var(--amber); }
+  .tag.defend { background: var(--teal-soft); color: var(--teal); }
+
+  .label {
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+    margin: 14px 0 6px;
+  }
+  .label:first-of-type { margin-top: 2px; }
+
+  .codebox {
+    position: relative;
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: 8px;
+    padding: 14px 52px 14px 16px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    background: rgba(255,255,255,0.08);
+    color: #cfd3e2;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 6px;
+    font-family: "Source Sans 3", sans-serif;
+    font-size: 0.72rem;
+    padding: 4px 9px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.16); }
+  .copy-btn:focus-visible, a:focus-visible, button:focus-visible {
+    outline: 2px solid var(--amber); outline-offset: 2px;
+  }
+
+  .callout {
+    border-left: 3px solid var(--teal);
+    background: var(--teal-soft);
+    padding: 10px 16px;
+    border-radius: 0 8px 8px 0;
+    font-size: 0.94rem;
+    margin-top: 14px;
+  }
+  .callout.warn { border-left-color: var(--amber); background: var(--amber-soft); }
+
+  footer {
+    padding: 40px 24px 60px;
+    border-top: 1px solid var(--rule);
+    margin-top: 40px;
+  }
+  footer .wrap { padding: 0; }
+  footer p { color: var(--ink-soft); font-size: 0.92rem; }
+
+  @media print {
+    .hero { background: #fff !important; color: #000 !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="kicker">Homelab Field Guide — Docker Hacking Lab</div>
+    <h1>Hacking our own app, one step at a time</h1>
+    <p>A deliberately broken website, a fake attacker, and a guard at the door — all on one laptop, all on 127.0.0.1.</p>
+    <div class="badge-row">
+      <span class="badge">Everything runs on one laptop</span>
+      <span class="badge">Nothing leaves 127.0.0.1</span>
+      <span class="badge">Only attack what you own</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<section id="intro">
+  <div class="section-head">
+    <h2>What this lab actually is</h2>
+    <p class="lede">Two broken websites, a toolbox, and a guard — each in its own sealed box.</p>
+  </div>
+  <p>We built two small, deliberately broken websites and put them on our own laptop, next to an attacker's toolkit and a firewall. Nothing here is real: no company, no customer data, no internet. Each tool runs in its own <em>container</em> on a private network only this machine can see, and the whole lab rebuilds with one command. That is what makes it safe to attack — we own every piece of it.</p>
+  <p>The demo shows the same few bugs three ways: by hand, then with an automated tool, then again with the guard switched on.</p>
+</section>
+
+<section id="toolbox">
+  <div class="section-head">
+    <h2>Meet the toolbox</h2>
+    <p class="lede">The names you'll see over and over, one line each.</p>
+  </div>
+  <div class="tool-grid">
+
+    <div class="tool">
+      <div><div class="name">Docker</div><div class="role">the box-maker</div></div>
+      <p>Seals each app into its own container, so nothing touches the rest of the laptop and the lab rebuilds identically every time.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">Kali Linux</div><div class="role">the attacker's laptop</div></div>
+      <p>A Linux box preloaded with hundreds of security tools. In this lab, it's the machine we attack from.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">Juice Shop &amp; DVWA</div><div class="role">the targets</div></div>
+      <p>Two small websites built with real, common bugs left in on purpose — practice equipment, not production software.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">nmap</div><div class="role">door-checker</div></div>
+      <p>Knocks on every network port to see which are open and what's behind them. An attacker's first move.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">whatweb</div><div class="role">label-reader</div></div>
+      <p>Reads the nameplate on an open port: which server, framework, and version is answering.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">nikto</div><div class="role">the home inspector</div></div>
+      <p>Walks a long checklist of common website mistakes and reports every one it finds.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">SQL injection</div><div class="role">a tricked question</div></div>
+      <p>The site pastes your text straight into a database query, so you can type something that rewrites the question itself.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">sqlmap</div><div class="role">automatic question-tricker</div></div>
+      <p>Tries hundreds of injection variations automatically, then uses the one that works to pull data out.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">XSS (cross-site scripting)</div><div class="role">a forged note</div></div>
+      <p>The site echoes your text back as real code instead of plain words, so the page runs it.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">Hydra</div><div class="role">the password guesser</div></div>
+      <p>Tries every password on a list against a login form, one after another, until one works.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">OWASP ZAP</div><div class="role">the all-in-one scanner</div></div>
+      <p>Browses the whole site on its own and reports anything risky, without anyone clicking through pages.</p>
+    </div>
+
+    <div class="tool">
+      <div><div class="name">WAF (the "guard")</div><div class="role">bouncer at the door</div></div>
+      <p>Reads every request before the app sees it and turns away the ones that match known attack patterns.</p>
+    </div>
+
+  </div>
+</section>
+
+<section id="architecture">
+  <div class="section-head">
+    <h2>Five containers, one private network</h2>
+    <p class="lede">Everything talks over <code>hacklab_lab</code>; only your laptop can reach the ports.</p>
+  </div>
+
+  <div class="net">
+    <div class="net-label">Docker network — hacklab_lab (private bridge)</div>
+    <div class="nodes">
+      <div class="node"><span class="n-name">juiceshop</span><span class="n-port">:3000</span><span class="n-role">undefended target</span></div>
+      <div class="node"><span class="n-name">dvwa</span><span class="n-port">:8081</span><span class="n-role">undefended target</span></div>
+      <div class="node"><span class="n-name">waf</span><span class="n-port">:3080</span><span class="n-role">defended copy</span></div>
+      <div class="node"><span class="n-name">kali</span><span class="n-port">shell</span><span class="n-role">attacker</span></div>
+      <div class="node"><span class="n-name">zap</span><span class="n-port">on demand</span><span class="n-role">scanner</span></div>
+    </div>
+  </div>
+
+  <div class="doors">
+    <div class="door open">
+      <span class="d-port">localhost:3000</span>
+      <span class="d-flow">Juice Shop — no filtering</span>
+    </div>
+    <div class="door guarded">
+      <span class="d-port">localhost:3080</span>
+      <span class="d-flow">WAF → the same Juice Shop</span>
+    </div>
+  </div>
+
+  <ul class="plain">
+    <li><strong>Localhost only.</strong> Every port is bound to 127.0.0.1, so nothing on the Wi-Fi can reach it.</li>
+    <li><strong>Names, not IPs.</strong> Inside the network, <code>kali</code> reaches <code>juiceshop</code> and <code>dvwa</code> by name, like real services.</li>
+    <li><strong>One command to erase it.</strong> <code>docker compose down</code> removes every container and the network.</li>
+  </ul>
+</section>
+
+<section id="demo">
+  <div class="section-head">
+    <h2>The demo, step by step</h2>
+    <p class="lede">Each step: the command, what it does, and what happened when we ran it.</p>
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">1</span><h3>Start the lab</h3></div>
+    <div class="step-body">
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">docker compose up -d --build
+docker compose ps<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p>Builds and switches on every container at once, then lists what's running.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>All containers came up. DVWA needs a one-time setup: open <code>localhost:8081/setup.php</code>, click <strong>Create / Reset Database</strong>, log in as <code>admin</code> / <code>password</code>, and set security to <strong>Low</strong>.</p>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">2</span><h3>Knock on every door</h3><span class="tag attack">recon</span></div>
+    <div class="step-body">
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">docker exec -it kali bash
+nmap -sV juiceshop dvwa<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p>Steps inside the attacker container, then scans both targets for open ports and the software behind them.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>Juice Shop answered on port 3000 but nmap couldn't label it. DVWA answered on port 80 and was identified as Apache.</p>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">3</span><h3>Read the nameplate</h3><span class="tag attack">recon</span></div>
+    <div class="step-body">
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">whatweb http://juiceshop:3000 http://dvwa<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p>Fingerprints each site — server, framework, and page title — so we know which known weaknesses to try.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>DVWA showed an Apache login page. Juice Shop showed an Angular single-page app, plus a header advertising a hidden "jobs" page.</p>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">4</span><h3>Run the home inspection</h3><span class="tag attack">recon</span></div>
+    <div class="step-body">
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">nikto -h http://dvwa<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p>Runs a long checklist of common website mistakes — outdated software, missing headers, leftover files.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>14 findings from about 7,800 checks in 7 seconds: an old server version, missing safety headers, browsable folders, a default file, and the login page. Clues, not a break-in.</p>
+    </div>
+  </div>
+
+  <!-- STEP 5 -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">5</span><h3>Log in without a password</h3><span class="tag attack">SQL injection</span></div>
+    <div class="step-body">
+      <div class="label">WHERE</div>
+      <p>In a browser: <code>http://localhost:3000/#/login</code></p>
+      <div class="label">COMMAND <span style="font-weight:400; color: var(--ink-soft);">(typed into the Email field)</span></div>
+      <div class="codebox" tabindex="0">' OR 1=1--<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <p style="margin-top:-4px; font-size:0.9rem; color: var(--ink-soft);">Password field: anything at all.</p>
+      <div class="label">WHAT IT DOES</div>
+      <p>The login query pastes our email straight in. <code>'</code> closes the email string, <code>OR 1=1</code> is always true, and <code>--</code> comments out the password check.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>We landed inside the app as the administrator, without ever typing a real password.</p>
+    </div>
+  </div>
+
+  <!-- STEP 6 -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">6</span><h3>Slip in a forged note</h3><span class="tag attack">cross-site scripting</span></div>
+    <div class="step-body">
+      <div class="label">WHERE</div>
+      <p>Same site, typed into the search bar.</p>
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">&lt;iframe src="javascript:alert(`xss`)"&gt;<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p>The search box renders our text as real HTML instead of plain words, so the page builds and runs whatever we type.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>An alert popped up — our text had become working code. A real attack would steal a session instead of showing an alert.</p>
+      <div class="callout warn">Use backticks (<code>`xss`</code>), not quotes — a stray <code>'</code> breaks an internal check on this site and the alert never fires.</div>
+    </div>
+  </div>
+
+  <!-- STEP 7 -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">7</span><h3>Let a tool do the question-tricking</h3><span class="tag attack">sqlmap</span></div>
+    <div class="step-body">
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">sqlmap -u "http://dvwa/vulnerabilities/sqli/?id=1&Submit=Submit" \
+  --cookie="PHPSESSID=&lt;paste yours here&gt;; security=low" --batch --dbs<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p>Same idea as step 5, automated: it tries hundreds of phrasings, notices which ones work, then uses the trick to list the database names.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>Four injection types confirmed, MySQL on Debian identified, and the databases <code>dvwa</code> and <code>information_schema</code> listed — under a minute, no guessing.</p>
+    </div>
+  </div>
+
+  <!-- STEP 7B -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">7b</span><h3>Have it pull real data out</h3><span class="tag attack">sqlmap</span></div>
+    <div class="step-body">
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">sqlmap -u "http://dvwa/vulnerabilities/sqli/?id=1&Submit=Submit" \
+  --cookie="PHPSESSID=&lt;paste yours here&gt;; security=low" --batch -D dvwa -T users --dump<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p><code>-D dvwa</code> picks the database, <code>-T users</code> the table, and <code>--dump</code> prints every row.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>The full <em>users</em> table came out: usernames, hashed passwords, and profile fields. A hash is still a secret — weak ones fall quickly to a wordlist.</p>
+      <div class="callout warn">This is where "a bug" becomes "a data breach." On a real company's database, this one command would mean every account just leaked.</div>
+    </div>
+  </div>
+
+  <!-- STEP 8 -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">8</span><h3>Try every password on the list</h3><span class="tag attack">Hydra</span></div>
+    <div class="step-body">
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">hydra -l admin -P /loot/passwords.txt dvwa \
+  http-get-form "/vulnerabilities/brute/:username=^USER^&password=^PASS^&Login=Login:H=Cookie\: PHPSESSID=&lt;paste yours here&gt;; security=low:F=Username and/or password incorrect."<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p>Feeds Hydra a short password list and submits the login form once per guess, watching for the exact "incorrect" message.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p><code>admin</code> / <code>password</code> matched on try 6 of 7. That's why real systems add lockouts, rate limits, and a second factor.</p>
+    </div>
+  </div>
+
+  <!-- STEP 9 -->
+  <div class="step">
+    <div class="step-head"><span class="step-num">9</span><h3>Run the all-in-one scanner</h3><span class="tag attack">ZAP</span></div>
+    <div class="step-body">
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">docker compose --profile scan run --rm zap<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p>Starts ZAP, lets it browse Juice Shop on its own for a couple of minutes, watches the traffic, and writes a report. It only observes — no attacks.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>59 checks passed, 3 warnings, 0 failures: no Content-Security-Policy, permissive cross-domain access, and a note that older scanners struggle with modern apps. Because it only watches, it misses steps 5 and 6.</p>
+    </div>
+  </div>
+
+</section>
+
+<section id="waf">
+  <div class="section-head">
+    <h2>Now add a guard at the door</h2>
+    <p class="lede">Same app, same bugs — but every request passes a bouncer first.</p>
+  </div>
+  <p>Port 3080 is the identical Juice Shop from steps 5 and 6, except every request goes through the WAF. Let's run the same two tricks again.</p>
+
+  <div class="step">
+    <div class="step-head"><span class="step-num">10</span><h3>Try the no-password login again</h3><span class="tag defend">guarded</span></div>
+    <div class="step-body">
+      <div class="label">WHERE</div>
+      <p><code>http://localhost:3080/#/login</code> — same site, different door (3080, not 3000).</p>
+      <div class="label">COMMAND <span style="font-weight:400; color: var(--ink-soft);">(typed into the Email field, exactly as before)</span></div>
+      <div class="codebox" tabindex="0">' OR 1=1--<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT HAPPENED</div>
+      <p>A plain <strong>403 Forbidden</strong>. The guard recognized the shape of a database trick and threw it out before Juice Shop ever saw it.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><span class="step-num">11</span><h3>Try the forged note again</h3><span class="tag defend">guarded</span></div>
+    <div class="step-body">
+      <div class="label">WHERE</div>
+      <p>Search bar on the same <code>:3080</code> site.</p>
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">&lt;iframe src="javascript:alert(`xss`)"&gt;<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT HAPPENED</div>
+      <p>Blocked again with <strong>403 Forbidden</strong>. The guard matched it against known "code pretending to be a search term" patterns.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><span class="step-num">12</span><h3>Check the guard is blocking, not just watching</h3><span class="tag defend">verify</span></div>
+    <div class="step-body">
+      <div class="label">COMMAND</div>
+      <div class="codebox" tabindex="0">docker compose logs waf | findstr Access
+docker compose exec waf env | findstr PARANOIA<button class="copy-btn" onclick="copyBox(this)">Copy</button></div>
+      <div class="label">WHAT IT DOES</div>
+      <p>Some WAFs can be set to log traffic without stopping it — worth checking instead of assuming.</p>
+      <div class="label">WHAT HAPPENED</div>
+      <p>The logs show "access denied" entries for both attempts, each naming the rule that caught it, and the settings confirm it's blocking rather than taking notes.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>The takeaway:</strong> port 3000 is the app wide open — the tricks worked. Port 3080 is the <em>same, still-buggy</em> app with a guard in front — and the tricks got turned away. That's "defense in depth." The guard never fixed the code; it only catches patterns it already knows. The real fix is still in the app itself.
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Every target here is deliberately broken software running on this one laptop. Only ever practise on things you own.</p>
+  </div>
+</footer>
+
+</div>
+
+<script>
+function copyBox(btn){
+  const box = btn.parentElement;
+  const clone = box.cloneNode(true);
+  clone.querySelector('.copy-btn').remove();
+  const text = clone.innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const original = btn.textContent;
+    btn.textContent = "Copied";
+    setTimeout(() => { btn.textContent = original; }, 1400);
+  }).catch(() => {
+    btn.textContent = "Select & copy";
+  });
+}
+</script>
+</body>
+</html>

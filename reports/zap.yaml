@@ -1,0 +1,35 @@
+# Passive baseline scan (fast, safe, no attack traffic).
+# Run it with:  docker compose --profile scan run --rm zap
+env:
+  contexts:
+  - excludePaths: []
+    name: baseline
+    urls:
+    - http://juiceshop:3000
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+- parameters:
+    enableTags: false
+    maxAlertsPerRule: 10
+  type: passiveScan-config
+- parameters:
+    maxDuration: 2
+    url: http://juiceshop:3000
+  type: spider
+- parameters:
+    maxDuration: 5
+  type: passiveScan-wait
+- parameters:
+    format: Long
+    summaryFile: /zap/wrk/zap-summary.json
+  rules: []
+  type: outputSummary
+- parameters:
+    reportDescription: 'Passive baseline scan of the undefended Juice Shop instance.'
+    reportDir: /zap/wrk/
+    reportFile: juiceshop-report.html
+    reportTitle: ZAP Baseline Scanning Report
+    template: traditional-html
+  type: report
